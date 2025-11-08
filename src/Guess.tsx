@@ -40,7 +40,6 @@ export function Guess({ id, round, players, changeCategory, changeContent, chang
                     placeholder="Enter your guess here..."
                     onChange={(event) => {
                         const newGuess = event.target.value;
-                        console.log(event.target.value);
                         changeGuess(newGuess);
                     }}
                 ></textarea>

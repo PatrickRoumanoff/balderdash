@@ -22,22 +22,19 @@ function newRound(drawer: string) {
 
 export function App({ url }: { url: AutomergeUrl }) {
   const [game, changeDoc] = useDocument<Game>(url)
-  const [round , setRound] = useState<Round | null>(null);
   const repo = useRepo()
 
-  useEffect(() => {
-    if (game) {
-      console.log("setting round effect")
-      console.log(JSON.stringify(game.rounds.at(-1)!!))
-      setRound(game.rounds.at(-1)!!);
-    }
-  }, [game?.rounds]);
+  const round = game?.rounds[game?.rounds.length - 1];
+  const isDrawer = round?.drawer === repo.peerId;
 
   const startRound = () => {
+    console.log("Starting round")
     changeDoc((game: Game) => {
       game.state = StateEnum.GUESSING;
-      const lastRound = game.rounds.at(-1);
-      lastRound!!.completed = true;
+      const lastRound = game.rounds[game.rounds.length - 1];
+      if(lastRound) {
+        lastRound.completed = true;
+      }
       const drawerMap = game.players.map(({ id }) => id).reduce((acc, id) => {
         acc[id] = game.rounds.filter(r => r.drawer === id).length;
         return acc
@@ -48,17 +45,19 @@ export function App({ url }: { url: AutomergeUrl }) {
   }
 
   const startVoting = () => {
+    console.log("Starting voting")
     changeDoc((game: Game) => {
       game.state = StateEnum.VOTING;
-      const round = game.rounds.at(-1)!!;
-      changeShuffle(round);
+      const round = game.rounds[game.rounds.length - 1];
+      createShuffle(round);
     })
   }
 
   const startScoring = () => {
+    console.log("Starting scoring")
     changeDoc((game: Game) => {
       game.state = StateEnum.SCORING;
-      const round = game.rounds.at(-1)!!;
+      const round = game.rounds[game.rounds.length - 1];
       round.scores = Object.fromEntries(new Map(game.players.map(({ id }) => {
         const isDrawer = id === round.drawer;
         const vote = Object.values(round.votes).filter(votedPlayer => votedPlayer == id).length
@@ -72,43 +71,35 @@ export function App({ url }: { url: AutomergeUrl }) {
 
   const changeCategory = function (category: string) {
     changeDoc((game: Game) => {
-      const round = game.rounds.at(-1)!!;
-      console.log(`${round.category} -> ${category}`)
+      const round = game.rounds[game.rounds.length - 1];
       round.category = category;
     });
   }
 
   const changeContent = function (content: string) {
     changeDoc((game: Game) => {
-      const round = game.rounds.at(-1)!!;
-      if (!round.indices || round.indices.length === 0) {
-        changeShuffle(round);
-      }
+      const round = game.rounds[game.rounds.length - 1];
       round.content = content;
     });
   }
 
   const changeGuess = function (guess: string) {
     changeDoc((game: Game) => {
-      const round = game.rounds.at(-1)!!;
-      console.log(round)
-      if (!round.indices || round.indices.length === 0) {
-        changeShuffle(round);
-      }
+      const round = game.rounds[game.rounds.length - 1];
       round.guesses[repo.peerId] = guess;
     });
   }
 
-    const onVote = (voter: string) => {
+  const onVote = (voter: string) => {
     return (player: string) => {
       changeDoc((game: Game) => {
-        const round = game.rounds.at(-1)!!;
+        const round = game.rounds[game.rounds.length - 1];
         round.votes[voter] = player;
       });
     }
   }
 
-  const changeShuffle = (round: Round) => {
+  const createShuffle = (round: Round) => {
     round.indices = Array
       .from({ length: Object.values(round.guesses).length }, (_, i) => i)
       .sort(() => Math.random() - 0.5);
@@ -139,13 +130,13 @@ export function App({ url }: { url: AutomergeUrl }) {
 
             {(round && game.state === StateEnum.VOTING) && (<>
               <Voting id={repo.peerId} players={game.players} round={round} onVote={onVote(repo.peerId)} />
+              {isDrawer && <button onClick={startScoring}>➡️ End Voting</button>}
             </>)}
 
             {(round && game.state === StateEnum.SCORING) && (<>
               <Scoring id={repo.peerId} players={game.players} gameScore={game.scores} round={round} onScore={startScoring} />
               <button onClick={startRound}>➡️Next Round</button>
             </>)}
-
           </section>
 
           <section className="flex p-4 bg-neutral-200 rounded-b-md">

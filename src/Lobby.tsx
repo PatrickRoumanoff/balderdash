@@ -54,10 +54,8 @@ export function Lobby({ peerId, game, changeDoc }: { peerId: string, game: Game,
             Players: {game.players.map((p: Player) => (<div key={p.id}>{p.name}
                 {(p.id == peerId) && <span>(me)</span>}
                 {(p.id !== peerId) && (<a href="" onClick={(event) => {
-                    console.log(`onclick`);
                     event.preventDefault();
                     changeDoc((game: Game) => {
-                        console.log(`removing player ${p.id}`);
                         const index = game.players.findIndex((pl: Player) => pl.id === p.id);
                         if (index !== -1) {
                             game.players.splice(index, 1);

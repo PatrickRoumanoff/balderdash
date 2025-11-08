@@ -2,6 +2,7 @@ import React from "react"
 import { Player, Round } from "./types.js"
 
 export function Voting({ id, players, round, onVote }: { id: string, players: Player[], round: Round, onVote: (player: string) => void }) {
+    const isDrawer = id === round.drawer;
     return (<>
         <section>
             <div>
@@ -11,9 +12,9 @@ export function Voting({ id, players, round, onVote }: { id: string, players: Pl
                 Content: {round.content}
             </div>
         </section>
-
         <section>
-            {
+            {(isDrawer) ?
+                <div>You are the drawer for this round and cannot vote.</div> :
                 round.indices?.map((index) => {
                     const player = Object.keys(round.guesses)[index];
                     const guess = round.guesses[player];
@@ -37,8 +38,7 @@ export function Voting({ id, players, round, onVote }: { id: string, players: Pl
                             </div>
                         </div>
                     )
-                })
-            }
+                })}
         </section>
     </>)
 }

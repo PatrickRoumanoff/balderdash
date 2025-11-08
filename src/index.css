@@ -26,3 +26,7 @@ html {
 .voted {
     background-color: #a3f1a8; /* neutral-100 */
 }
+
+.correct {
+    background-color: #34d399; /* green-400 */
+}

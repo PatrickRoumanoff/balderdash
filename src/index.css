@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+input, textarea {
+    border: solid 1px black;
+}
+
+html {
+    background-color: #f0f0f0;
+}
+.guess, .my-guess {
+    margin-bottom: 0.5rem;
+    padding: 0.5rem;
+    border: 1px solid #d1d5db; /* neutral-300 */
+    border-radius: 0.375rem; /* rounded-md */
+    background-color: #f3f4f6; /* neutral-100 */
+    cursor: pointer;
+}
+
+.my-guess {
+    border: 2px solid;
+    border-color: #84aaf5; /* neutral-100 */
+}
+
+.voted {
+    background-color: #a3f1a8; /* neutral-100 */
+}

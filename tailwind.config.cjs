@@ -5,7 +5,6 @@ module.exports = {
   content: ["./src/**/*.{html,tsx}"],
   theme: {
     extend: {
-      zIndex: {},
       colors: {
         primary: colors.blue,
         secondary: colors.teal,
@@ -20,11 +19,16 @@ module.exports = {
         bold: 600,
         extrabold: 800,
       },
+      spacing: {
+        '72': '18rem',
+        '84': '21rem',
+        '96': '24rem',
+      },
     },
   },
-  variants: {
-    opacity: ({ after }) => after(["group-hover", "group-focus", "disabled"]),
-    textColor: ({ after }) => after(["group-hover", "group-focus"]),
-    boxShadow: ({ after }) => after(["group-hover", "group-focus"]),
-  },
+  plugins: [
+    require('@tailwindcss/forms')({
+      strategy: 'class',
+    }),
+  ],
 }

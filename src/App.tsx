@@ -21,6 +21,7 @@ function newRound(drawer: string) {
 }
 
 export function App({ url }: { url: AutomergeUrl }) {
+  console.log("App component mounted with url:", url);
   const [game, changeDoc] = useDocument<Game>(url)
   const repo = useRepo()
 
@@ -30,9 +31,10 @@ export function App({ url }: { url: AutomergeUrl }) {
   const startRound = () => {
     console.log("Starting round")
     changeDoc((game: Game) => {
+      console.log("Starting new round - changing state to GUESSING");
       game.state = StateEnum.GUESSING;
       const lastRound = game.rounds[game.rounds.length - 1];
-      if(lastRound) {
+      if (lastRound) {
         lastRound.completed = true;
       }
       const drawerMap = game.players.map(({ id }) => id).reduce((acc, id) => {
@@ -44,9 +46,18 @@ export function App({ url }: { url: AutomergeUrl }) {
     })
   }
 
+  const backToRound = () => {
+    console.log("Returning to round")
+    changeDoc((game: Game) => {
+      console.log("Returning to round - changing state to GUESSING");
+      game.state = StateEnum.GUESSING;
+    })
+  }
+
   const startVoting = () => {
     console.log("Starting voting")
     changeDoc((game: Game) => {
+      console.log("Starting voting phase - changing state to VOTING");
       game.state = StateEnum.VOTING;
       const round = game.rounds[game.rounds.length - 1];
       createShuffle(round);
@@ -56,14 +67,31 @@ export function App({ url }: { url: AutomergeUrl }) {
   const startScoring = () => {
     console.log("Starting scoring")
     changeDoc((game: Game) => {
+      console.log("Starting scoring phase - changing state to SCORING");
       game.state = StateEnum.SCORING;
       const round = game.rounds[game.rounds.length - 1];
       round.scores = Object.fromEntries(new Map(game.players.map(({ id }) => {
         const isDrawer = id === round.drawer;
-        const vote = Object.values(round.votes).filter(votedPlayer => votedPlayer == id).length
-        return [id, isDrawer ? (vote == 0 ? 2 : 0) : vote];
+        const votesReceived = Object.values(round.votes).filter(votedPlayer => votedPlayer == id).length;
+        let score = 0;
+
+        if (isDrawer) {
+          // Drawer gets 3 points if no one finds their answer, 0 if someone does
+          score = votesReceived === 0 ? 3 : 0;
+        } else {
+          // Non-drawers get:
+          // +1 point for each vote they receive
+          score = votesReceived;
+          // +2 point if they correctly voted for the drawer's answer
+          if (round.votes[id] === round.drawer) {
+            score += 2;
+          }
+        }
+
+        return [id, score];
       })))
 
+      // Update total game scores
       game.players.forEach(({ id }) =>
         game.scores[id] = game.rounds.reduce((acc, round) => acc + (round.scores[id] ?? 0), 0));
     });
@@ -71,6 +99,7 @@ export function App({ url }: { url: AutomergeUrl }) {
 
   const changeCategory = function (category: string) {
     changeDoc((game: Game) => {
+      console.log("Updating round category:", category);
       const round = game.rounds[game.rounds.length - 1];
       round.category = category;
     });
@@ -78,6 +107,7 @@ export function App({ url }: { url: AutomergeUrl }) {
 
   const changeContent = function (content: string) {
     changeDoc((game: Game) => {
+      console.log("Updating round content:", content);
       const round = game.rounds[game.rounds.length - 1];
       round.content = content;
     });
@@ -85,6 +115,7 @@ export function App({ url }: { url: AutomergeUrl }) {
 
   const changeGuess = function (guess: string) {
     changeDoc((game: Game) => {
+      console.log("Player submitting guess:", repo.peerId, guess);
       const round = game.rounds[game.rounds.length - 1];
       round.guesses[repo.peerId] = guess;
     });
@@ -93,6 +124,7 @@ export function App({ url }: { url: AutomergeUrl }) {
   const onVote = (voter: string) => {
     return (player: string) => {
       changeDoc((game: Game) => {
+        console.log("Player voting:", voter, "voted for", player);
         const round = game.rounds[game.rounds.length - 1];
         round.votes[voter] = player;
       });
@@ -110,68 +142,121 @@ export function App({ url }: { url: AutomergeUrl }) {
   )
 
   return (
-    <>
-      <div className="flex h-screen pt-2 pb-96 bg-primary-50">
-        <div className="m-auto w-4/5 max-w-xl border border-neutral-300 shadow-md rounded-md bg-white">
-          <header className="p-4 border-b border-neutral-300 rounded-t-md text-center text-2xl font-bold bg-neutral-200">
-            The Dictionnary Game
-          </header>
-          <section className="p-4">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50">
+      <div className="min-h-screen sm:min-h-0 sm:py-8 sm:px-6 lg:px-8">
+        <div className="h-full sm:max-w-4xl sm:mx-auto">
+          <div className="min-h-screen sm:min-h-0 bg-white sm:rounded-2xl sm:shadow-xl overflow-hidden">
+            <header className="p-6 bg-gradient-to-r from-blue-600 to-purple-600">
+              <h1 className="text-3xl font-bold text-center text-white">
+                Boulderdash
+              </h1>
+              <p className="mt-2 text-center text-blue-100">
+                {game.name} - {game.players.length} Players - {game.rounds.filter(({ completed }) => completed).length} Rounds Played
+              </p>
+            </header>
 
-            {(game.state === StateEnum.LOBBY) && (<>
-              <Lobby peerId={repo.peerId} game={game} changeDoc={changeDoc} />
-              <br />
-              <button onClick={startRound}>➡️ Start Game</button>
-            </>)}
+            <main className="p-4 sm:p-6 space-y-6">
+              {(game.state === StateEnum.LOBBY) && (
+                <div className="space-y-4">
+                  <Lobby peerId={repo.peerId} game={game} changeDoc={changeDoc} />
+                  <div className="flex flex-row justify-evenly items-center">
+                      <button
+                        onClick={startRound}
+                        className="w-full sm:w-auto px-6 py-3 text-lg"
+                      >
+                        New Round
+                      </button>
+                    {!game.rounds.at(-1)?.completed && (
+                        <button
+                          onClick={backToRound}
+                          className="w-full sm:w-auto px-6 py-3 text-lg"
+                        >
+                          Back To Round
+                        </button>
+                    )}
+                  </div>
+                </div>
+              )}
+              {(round && game.state === StateEnum.GUESSING) && (
+                <Guess
+                  id={repo.peerId}
+                  players={game.players}
+                  round={round}
+                  changeGuess={changeGuess}
+                  changeCategory={changeCategory}
+                  changeContent={changeContent}
+                  onStartVoting={isDrawer ? startVoting : undefined}
+                />
+              )}
 
-            {(round && game.state === StateEnum.GUESSING) && (<>
-              <Guess id={repo.peerId} players={game.players} round={round} changeGuess={changeGuess} changeCategory={changeCategory} changeContent={changeContent} />
-            </>)}
+              {(round && game.state === StateEnum.VOTING) && (
+                <div className="space-y-4">
+                  <Voting
+                    id={repo.peerId}
+                    players={game.players}
+                    round={round}
+                    onVote={onVote(repo.peerId)}
+                  />
+                  {isDrawer && (
+                    <div className="flex flex-col items-center space-y-2">
+                      {(() => {
+                        const nonDrawers = game.players.filter(p => p.id !== round.drawer);
+                        const allVoted = nonDrawers.every(p => round.votes[p.id]);
+                        const remainingCount = nonDrawers.filter(p => !round.votes[p.id]).length;
 
-            {(round && game.state === StateEnum.VOTING) && (<>
-              <Voting id={repo.peerId} players={game.players} round={round} onVote={onVote(repo.peerId)} />
-              {isDrawer && <button onClick={startScoring}>➡️ End Voting</button>}
-            </>)}
+                        return (
+                          <>
+                            <button
+                              onClick={startScoring}
+                              disabled={!allVoted}
+                              className="disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              End Voting
+                            </button>
+                            {!allVoted && (
+                              <span className="text-sm text-gray-500">
+                                Waiting for {remainingCount} player{remainingCount !== 1 ? 's' : ''} to vote...
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
+                    </div>
+                  )}
+                </div>
+              )}
 
-            {(round && game.state === StateEnum.SCORING) && (<>
-              <Scoring id={repo.peerId} players={game.players} gameScore={game.scores} round={round} onScore={startScoring} />
-              <button onClick={startRound}>➡️Next Round</button>
-            </>)}
-          </section>
+              {(round && game.state === StateEnum.SCORING) && (
+                <div className="space-y-4">
+                  <Scoring
+                    id={repo.peerId}
+                    players={game.players}
+                    gameScore={game.scores}
+                    round={round}
+                    onScore={startScoring}
+                  />
+                  <div className="flex justify-center">
+                    <button onClick={startRound}>Next Round</button>
+                  </div>
+                </div>
+              )}
+            </main>
 
-          <section className="flex p-4 bg-neutral-200 rounded-b-md">
-            <div className="flex-1 text-left">
-              {Object.entries(StateEnum).map(([key, value]) => (
-                <button
-                  key={key}
-                  className="px-2 py-1 border rounded bg-neutral-100 hover:bg-neutral-200 text-xs"
-                  style={{ color: game.state === value ? "red" : "black" }}
-                  onClick={() => {
-                    switch (value) {
-                      case StateEnum.LOBBY:
-                        changeDoc((game: Game) => {
-                          game.state = StateEnum.LOBBY;
-                        }); break;
-                      case StateEnum.GUESSING:
-                        startRound(); break;
-                      case StateEnum.VOTING:
-                        startVoting(); break;
-                      case StateEnum.SCORING:
-                        startScoring(); break;
-                    }
-                  }}
-                >{key[0]}</button>
-              ))}
-            </div>
-            <div className="flex-1 text-center">
-              {game.rounds.length} Rounds
-            </div>
-            <div className="flex-1 text-right">
-              Gloucester Studio
-            </div>
-          </section>
+            <footer className="p-4 sm:p-4 bg-gray-50 border-t border-gray-100">
+              <div className="flex flex-col sm:flex-row items-center space-y-4 sm:space-y-0 sm:justify-between">
+                <div className="flex flex-wrap justify-center gap-2">
+                  {game.state !== StateEnum.LOBBY && (<button
+                    onClick={() => { changeDoc((game: Game) => { game.state = StateEnum.LOBBY }) }}
+                  >Back to Lobby</button>)}
+                </div>
+                <div className="text-gray-500 text-sm">
+                  Gloucester Studio
+                </div>
+              </div>
+            </footer>
+          </div>
         </div>
       </div>
-    </>
-  )
+    </div>
+  );
 }

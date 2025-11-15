@@ -16,12 +16,12 @@ function newRound(drawer: string) {
     indices: [],
     votes: {},
     scores: {},
-    completed: false
+    completed: false,
+    countdown: 120
   };
 }
 
 export function App({ url }: { url: AutomergeUrl }) {
-  console.log("App component mounted with url:", url);
   const [game, changeDoc] = useDocument<Game>(url)
   const repo = useRepo()
 
@@ -113,7 +113,7 @@ export function App({ url }: { url: AutomergeUrl }) {
     });
   }
 
-  const changeGuess = function (guess: string) {
+  const changeGuess = function (guess: { answer: string, submitted: boolean }) {
     changeDoc((game: Game) => {
       console.log("Player submitting guess:", repo.peerId, guess);
       const round = game.rounds[game.rounds.length - 1];
@@ -129,6 +129,65 @@ export function App({ url }: { url: AutomergeUrl }) {
         round.votes[voter] = player;
       });
     }
+  }
+
+  const updateCountdown = function (countdown: number) {
+    changeDoc((game: Game) => {
+      console.log("Updating countdown:", countdown);
+      const round = game.rounds[game.rounds.length - 1];
+      if (round) {
+        round.countdown = countdown;
+      }
+    });
+  }
+
+  const savePartialGuess = function (playerId: string, answer: string) {
+    changeDoc((game: Game) => {
+      console.log("Saving partial guess for player:", playerId);
+      const round = game.rounds[game.rounds.length - 1];
+      if (round) {
+        round.guesses[playerId] = { answer, submitted: false };
+      }
+    });
+  }
+
+  const autoSubmitAndVote = function () {
+    changeDoc((game: Game) => {
+      console.log("Auto-submitting answers and starting voting");
+      const round = game.rounds[game.rounds.length - 1];
+      if (round) {
+        // Set submitted: true for all existing guesses
+        Object.keys(round.guesses).forEach(playerId => {
+          if (round.guesses[playerId]) {
+            round.guesses[playerId].submitted = true;
+          }
+        });
+        // Add empty answers for players who haven't started
+        game.players.forEach(player => {
+          if (!round.guesses[player.id]) {
+            round.guesses[player.id] = { answer: "(No answer provided)", submitted: true };
+          }
+        });
+      }
+    });
+    // Start voting after auto-submitting
+    setTimeout(() => startVoting(), 100);
+  }
+
+  const endRound = function () {
+    changeDoc((game: Game) => {
+      console.log("Ending round and returning to lobby");
+      const round = game.rounds[game.rounds.length - 1];
+      if (round) {
+        round.completed = true;
+      }
+      game.state = StateEnum.LOBBY;
+    });
+  }
+
+  const startNewRound = function () {
+    console.log("Starting new round after drawer left");
+    startRound();
   }
 
   const createShuffle = (round: Round) => {
@@ -186,6 +245,11 @@ export function App({ url }: { url: AutomergeUrl }) {
                   changeCategory={changeCategory}
                   changeContent={changeContent}
                   onStartVoting={isDrawer ? startVoting : undefined}
+                  updateCountdown={updateCountdown}
+                  savePartialGuess={savePartialGuess}
+                  autoSubmitAndVote={autoSubmitAndVote}
+                  endRound={endRound}
+                  startNewRound={startNewRound}
                 />
               )}
 

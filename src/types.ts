@@ -8,11 +8,12 @@ export interface Round {
   category: string
   content: string
   drawer: string
-  guesses: { [player: string]: string }
+  guesses: { [player: string]: { answer: string, submitted: boolean } }
   indices: number[]
   votes: { [player: string]: string }
   scores: { [player: string]: number }
   completed: boolean
+  countdown?: number
 }
 
 export interface Game {

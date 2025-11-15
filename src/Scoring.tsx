@@ -77,7 +77,8 @@ export function Scoring({ id, round, players, gameScore, onScore }: { id: string
                 <h4 className="text-lg font-medium text-gray-900 mb-4">Guesses</h4>
                 <div className="grid gap-4">
                     {round.indices?.map((index) => {
-                        const [player, guess] = Object.entries(round.guesses)[index];
+                        const [player, guessData] = Object.entries(round.guesses)[index];
+                        const guess =  guessData?.answer || "";
                         const myVote = round.votes[id] === player;
                         const isCorrect = player === round.drawer;
                         const playerName = players.find(p => p.id === player)?.name;

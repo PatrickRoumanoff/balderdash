@@ -1,17 +1,80 @@
 import React, { useState, useEffect } from "react"
 import { Player, Round } from "./types.js"
+import { Timer } from "./Timer.js"
 
-export function Guess({ id, round, players, changeCategory, changeContent, changeGuess, onStartVoting }: {
+export function Guess({ id, round, players, changeCategory, changeContent, changeGuess, onStartVoting, updateCountdown, savePartialGuess, autoSubmitAndVote, endRound, startNewRound }: {
     id: string, round: Round,
     players: Player[],
     changeContent: (content: string) => void,
     changeCategory: (category: string) => void,
-    changeGuess: (guess: string) => void,
+    changeGuess: (guess: { answer: string, submitted: boolean }) => void,
     onStartVoting?: () => void,
+    updateCountdown?: (countdown: number) => void,
+    savePartialGuess: (playerId: string, answer: string) => void,
+    autoSubmitAndVote?: () => void,
+    endRound?: () => void,
+    startNewRound?: () => void,
 }) {
     const allPlayersSubmitted = round.category && round.content &&
-        players.every(p => round.guesses[p.id]);
+        players.every(p => round.guesses[p.id]?.submitted);
     const defDisabled = !!(round.category && round.content);
+
+    // Timer countdown effect (drawer only)
+    useEffect(() => {
+        if (id !== round.drawer || !round.category || !round.content || !updateCountdown || !autoSubmitAndVote) {
+            return;
+        }
+
+        if (allPlayersSubmitted || (round.countdown !== undefined && round.countdown <= 0)) {
+            return;
+        }
+
+        const timer = setInterval(() => {
+            if (round.countdown !== undefined && round.countdown > 0) {
+                const newCountdown = round.countdown - 1;
+                updateCountdown(newCountdown);
+                
+                if (newCountdown === 0) {
+                    autoSubmitAndVote();
+                }
+            }
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [id, round.drawer, round.category, round.content, round.countdown, allPlayersSubmitted, updateCountdown, autoSubmitAndVote]);
+
+    // Visibility change effect (drawer only)
+    useEffect(() => {
+        if (id !== round.drawer || !endRound || !startNewRound) {
+            return;
+        }
+
+        const handleVisibilityChange = () => {
+            if (document.hidden) {
+                if (round.category && round.content) {
+                    endRound();
+                } else {
+                    startNewRound();
+                }
+            }
+        };
+
+        const handleBeforeUnload = () => {
+            if (round.category && round.content) {
+                endRound();
+            } else {
+                startNewRound();
+            }
+        };
+
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        window.addEventListener('beforeunload', handleBeforeUnload);
+
+        return () => {
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+        };
+    }, [id, round.drawer, round.category, round.content, endRound, startNewRound]);
 
     return (
         <div className="space-y-6">
@@ -94,29 +157,35 @@ export function Guess({ id, round, players, changeCategory, changeContent, chang
                 )
             )}
 
+            {/* Timer Display */}
+            {(round.category && round.content && round.countdown !== undefined) && (
+                <Timer countdown={round.countdown} maxTime={120} messages={!round.guesses[id]?.submitted} />
+            )}
+
             {( round.category && round.content) && (
                 <div className="space-y-4">
                     <div className="space-y-2">
                         <label className="block text-sm font-medium text-gray-700">My Definition</label>
                         <textarea
                             id="definition"
-                            defaultValue={round?.guesses[id] || ""}
+                            defaultValue={round?.guesses[id]?.answer || ""}
                             placeholder="Enter your definition here..."
-                            disabled={!!round.guesses[id]}
+                            disabled={!!round.guesses[id]?.submitted}
+                            onChange={(e)=> savePartialGuess(id, e.target.value)}
                             className="w-full h-32 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none disabled:bg-gray-50 disabled:text-gray-500"
                         ></textarea>
                     </div>
 
-                    {!round.guesses[id] && (
+                    {!round.guesses[id]?.submitted && (
                         <button
                             onClick={() => {
                                 const definition = (document.getElementById('definition') as HTMLTextAreaElement).value;
                                 if (definition.trim()) {
-                                    changeGuess(definition);
+                                    changeGuess({ answer: definition, submitted: true });
                                 }
                             }}
                             className="w-full flex items-center justify-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            disabled={!!round.guesses[id]}
+                            disabled={!!round.guesses[id]?.submitted}
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
@@ -125,7 +194,7 @@ export function Guess({ id, round, players, changeCategory, changeContent, chang
                         </button>
                     )}
 
-                    {round.guesses[id] && (
+                    {round.guesses[id]?.submitted && (
                         <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
                             <div className="flex items-center text-green-800">
                                 <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -150,7 +219,7 @@ export function Guess({ id, round, players, changeCategory, changeContent, chang
                                     className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
                                 >
                                     <span className="font-medium text-gray-700">{player.name}</span>
-                                    {round.guesses[player.id] ? (
+                                    {round.guesses[player.id]?.submitted ? (
                                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
                                             <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />

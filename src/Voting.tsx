@@ -49,7 +49,7 @@ export function Voting({ id, players, round, onVote }: { id: string, players: Pl
                     <div className="grid gap-4">
                         {round.indices?.map((index) => {
                             const player = Object.keys(round.guesses)[index];
-                            const guess = round.guesses[player];
+                            const guess = round.guesses[player]?.answer;
                             const myVote = round.votes[id] === player;
                             const voteCount = Object.entries(round.votes)
                                 .filter(([voter, votedPlayer]) => votedPlayer === player)
